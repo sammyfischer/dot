@@ -1,0 +1,8 @@
+# editor
+.vscode
+!.vscode/extensions.json
+.zed
+
+# build
+/target
+feature.toml
