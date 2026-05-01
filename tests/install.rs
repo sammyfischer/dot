@@ -219,3 +219,38 @@ fn uses_cli_opts() {
     "Bare repo should've been cloned into repo dir"
   );
 }
+
+/// Should use the directories specified by environment variables
+#[test]
+fn uses_env_vars() {
+  let files = [
+    (".bashrc", "alias ls='ls --color=auto'\n"),
+    (".config/nvim/init.lua", "vim.cmd('source ~/.vimrc')\n"),
+  ];
+
+  let remote = setup_remote(&files);
+  // need to specify a home dir to not mess with the real home dir
+  let home = TempDir::with_prefix("home-").unwrap();
+
+  let work_dir = TempDir::with_prefix("workdir-").unwrap();
+  let repo_dir = TempDir::with_prefix(".dot-").unwrap();
+
+  dot!("install", remote.path().to_str().unwrap())
+    .env("HOME", home.path().to_str().unwrap())
+    .env("DOT_HOME_PATH", work_dir.path().to_str().unwrap())
+    .env("DOT_REPO_PATH", repo_dir.path().to_str().unwrap())
+    .assert()
+    .success();
+
+  // each file in work dir should have remote contents
+  for (rel_path, contents) in files {
+    let abs_path = work_dir.path().join(rel_path);
+    assert_eq!(contents, fs::read_to_string(abs_path).unwrap());
+  }
+
+  // bare repo should exist
+  assert!(
+    repo_dir.path().join("HEAD").exists(),
+    "Bare repo should've been cloned into repo dir"
+  );
+}

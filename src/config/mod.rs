@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use figment::Figment;
-use figment::providers::{Format, Serialized, Toml};
+use figment::providers::{Env, Format, Serialized, Toml};
 use serde::{Deserialize, Serialize};
 
 use crate::cli::Args;
@@ -56,6 +56,7 @@ pub fn load(file: &Path, args: &Args) -> Result<Config> {
   }
 
   figment = figment.merge(Serialized::defaults(Config::from(args)));
+  figment = figment.merge(Env::prefixed("DOT_"));
 
   let config: Config = figment.extract()?;
   Ok(config)
