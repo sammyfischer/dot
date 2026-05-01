@@ -21,29 +21,30 @@ use git2::{
   TreeWalkResult,
 };
 
+use crate::util::ensure_dirs;
 use crate::{App, style};
 
 const LONG_ABOUT: &str = r#"Clones an existing dotfiles repo, checks out all the files (backing up
 existing files as necessary), and sets some convenient git config options.
 
-Backed up files can be found inside the git dir."#;
+Backed up files can be found inside the repo dir.
+
+You can perform a test installation by specifying a different "--home"."#;
 
 #[derive(Parser)]
 #[command(about = "Install a dotfiles repo", long_about = LONG_ABOUT)]
 pub struct InstallArgs {
-  /// The name of the directory to create
-  #[arg(short, long)]
-  pub name: Option<String>,
-
   /// The repo to clone
   pub url: String,
 }
 
 impl InstallArgs {
   pub fn run(&self, app: &App) -> Result<()> {
-    let repo_name = self.name.as_ref().unwrap_or(&app.config.name);
-    let wt_dir = dirs::home_dir().context("Failed to find HOME dir")?;
-    let git_dir = wt_dir.join(repo_name);
+    let work_dir = app.config.home_path()?;
+    let repo_dir = app.config.repo_path()?;
+
+    ensure_dirs(&work_dir)?;
+    ensure_dirs(&repo_dir)?;
 
     // configure clone
     let mut cbs = RemoteCallbacks::new();
@@ -57,12 +58,12 @@ impl InstallArgs {
     builder.bare(true);
 
     // clone
-    let repo = builder.clone(&self.url, &git_dir)?;
-    repo.set_workdir(&wt_dir, false)?;
+    let repo = builder.clone(&self.url, &repo_dir)?;
+    repo.set_workdir(&work_dir, false)?;
 
     let head = repo.head()?;
 
-    let backup_dir = self.backup_files(&head, &wt_dir, &git_dir)?;
+    let backup_dir = self.backup_files(&head, &work_dir, &repo_dir)?;
     if backup_dir.is_some() {
       // space out the backup output with any subsequent output
       println!();
@@ -93,7 +94,7 @@ impl InstallArgs {
     println!("{} dotfiles!", style("Installed").green());
     println!(
       "  {}",
-      style!("Git dir: {}", git_dir.to_string_lossy()).dim()
+      style!("Git dir: {}", repo_dir.to_string_lossy()).dim()
     );
 
     if let Some(dir) = backup_dir {
@@ -111,11 +112,11 @@ impl InstallArgs {
   fn backup_files(
     &self,
     head: &Reference,
-    wt_dir: &Path,
-    git_dir: &Path,
+    work_dir: &Path,
+    repo_dir: &Path,
   ) -> Result<Option<PathBuf>> {
     let timestamp = Local::now().format("%Y-%m-%d-%H-%M-%S");
-    let backup_dir = git_dir.join(format!("backup-{}", timestamp));
+    let backup_dir = repo_dir.join(format!("backup-{}", timestamp));
     let tree = head.peel_to_tree()?;
 
     let mut conflicts: Vec<PathBuf> = Vec::new();
@@ -124,7 +125,7 @@ impl InstallArgs {
       if entry.kind().is_some_and(|it| it == ObjectType::Blob) {
         let rel_path =
           PathBuf::from(dir).join(String::from_utf8_lossy(entry.name_bytes()).to_string());
-        let abs_path = wt_dir.join(&rel_path);
+        let abs_path = work_dir.join(&rel_path);
 
         // if it already exists on the filesystem, it will need to be backed up
         if abs_path.exists() {
@@ -137,7 +138,7 @@ impl InstallArgs {
 
     let mut backup_occured = false;
     for file in &conflicts {
-      let src = wt_dir.join(file);
+      let src = work_dir.join(file);
       let dst = backup_dir.join(file);
 
       // ensure all necessary parent dirs exist

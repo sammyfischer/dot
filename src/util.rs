@@ -1,5 +1,8 @@
-use anyhow::{Context, Result};
-use git2::Repository;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
+
+use anyhow::Result;
 
 /// Creates a [StyledObject] with format args
 #[macro_export]
@@ -9,11 +12,11 @@ macro_rules! style {
   };
 }
 
-/// Opens the dotfiles repo with the dir name
-pub fn open_repo(name: &str) -> Result<Repository> {
-  let path = dirs::home_dir()
-    .context("Failed to find HOME dir")?
-    .join(name);
-
-  Ok(Repository::open_bare(path)?)
+/// Ensure `dir` and all its parents exist
+pub fn ensure_dirs(dir: &Path) -> Result<()> {
+  match fs::create_dir_all(dir) {
+    Ok(_) => Ok(()),
+    Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+    Err(e) => Err(e.into()),
+  }
 }

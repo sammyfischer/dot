@@ -1,43 +1,37 @@
-use std::fs;
-use std::io::ErrorKind;
-
-use anyhow::{Context, Result};
+use anyhow::Result;
 use clap::Parser;
 use console::style;
 use git2::Repository;
 
 use crate::App;
+use crate::util::ensure_dirs;
 
-const LONG_ABOUT: &str = r#"Initialize an empty dotfiles repo in the current HOME directory.
+const LONG_ABOUT: &str = r#"Initialize an empty dotfiles repo in the home dir.
 
 A dotfiles repo is a bare git repo with a default name of ".dotfiles". A custom
-name can be set in the config file or with the "--name" option."#;
+path can be set with the global "--repo" flag or with the "repo_path" config
+file option. This directory doesn't need to be in the home dir.
+
+For convenience, this also sets the git "status.showUntrackedFiles" option to
+false in the repo's config."#;
 
 #[derive(Parser)]
 #[command(about = "Initialize a new dotfiles repository", long_about = LONG_ABOUT)]
-pub struct InitArgs {
-  /// The name of the directory to create
-  pub name: Option<String>,
-}
+pub struct InitArgs {}
 
 impl InitArgs {
   pub fn run(&self, app: &App) -> Result<()> {
-    let name = self.name.as_ref().unwrap_or(&app.config.name);
-    let path = dirs::home_dir()
-      .context("Failed to find HOME dir")?
-      .join(name);
+    let repo_dir = app.config.repo_path()?;
+    ensure_dirs(&repo_dir)?;
 
-    match fs::create_dir(&path) {
-      Ok(_) => {}
-      Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
-      Err(e) => return Err(e.into()),
-    }
+    let repo = Repository::init_bare(&repo_dir)?;
+    let mut config = repo.config()?;
+    config.set_bool("status.showUntrackedFiles", false)?;
 
-    Repository::init_bare(&path)?;
     println!(
       "{} dotfiles repo at {}",
       style("Created").green(),
-      style(path.to_string_lossy()).cyan()
+      style(repo_dir.to_string_lossy()).cyan()
     );
 
     Ok(())

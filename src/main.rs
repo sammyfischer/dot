@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 
-use crate::cli::Args;
+use crate::cli::{Args, Command};
 use crate::config::{Config, load};
 
 mod cli;
@@ -10,8 +10,8 @@ mod util;
 
 /// Global state of the app
 pub struct App {
-  pub args: Args,
   pub config: Config,
+  pub command: Command,
 }
 
 impl App {
@@ -25,13 +25,16 @@ impl App {
         .join("dot/config.toml"),
     };
 
-    let config = load(&config_path)?;
+    let config = load(&config_path, &args)?;
 
-    Ok(App { args, config })
+    Ok(App {
+      config,
+      command: args.command,
+    })
   }
 }
 
 fn main() -> Result<()> {
   let app = App::new()?;
-  app.args.run(&app)
+  app.command.run(&app)
 }

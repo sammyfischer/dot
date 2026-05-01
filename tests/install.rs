@@ -4,47 +4,20 @@ use std::fs;
 
 use tempfile::TempDir;
 
-macro_rules! git {
-  ($($arg:expr),* $(,)?) => {
-    {
-      let mut cmd = assert_cmd::Command::new("git");
-      $(
-      cmd.arg($arg);
-      )*
-      cmd
-    }
-  };
-}
-
-macro_rules! dot {
-  ($($arg:expr),* $(,)?) => {
-    {
-      let mut cmd = assert_cmd::cargo::cargo_bin_cmd!();
-      $(
-      cmd.arg($arg);
-      )*
-      cmd
-    }
-  };
-}
+mod common;
 
 fn setup_remote(files: &[(&str, &str)]) -> TempDir {
   let remote = TempDir::with_prefix("remote-").unwrap();
   let local = TempDir::with_prefix("repo-").unwrap();
 
   // create/add files in the local (non-bare) repo
-  git!("init", "-b", "main")
-    .current_dir(local.path())
+  git!(local.path(); "init", "-b", "main").assert().success();
+
+  git!(local.path(); "config", "user.name", "test")
     .assert()
     .success();
 
-  git!("config", "user.name", "test")
-    .current_dir(local.path())
-    .assert()
-    .success();
-
-  git!("config", "user.email", "test@test.com")
-    .current_dir(local.path())
+  git!(local.path(); "config", "user.email", "test@test.com")
     .assert()
     .success();
 
@@ -57,19 +30,14 @@ fn setup_remote(files: &[(&str, &str)]) -> TempDir {
     }
 
     fs::write(&abs_path, contents).unwrap();
-    git!("add", rel_path)
-      .current_dir(local.path())
-      .assert()
-      .success();
+    git!(local.path(); "add", rel_path).assert().success();
   }
 
-  git!("commit", "-m", "initial commit")
-    .current_dir(local.path())
+  git!(local.path(); "commit", "-m", "initial commit")
     .assert()
     .success();
 
-  git!("clone", "--bare", local.path(), remote.path())
-    .current_dir(remote.path())
+  git!(remote.path(); "clone", "--bare", local.path(), remote.path())
     .assert()
     .success();
 
@@ -87,8 +55,7 @@ fn installs_without_conflicts() {
   let remote = setup_remote(&files);
   let home = TempDir::with_prefix("home-").unwrap();
 
-  dot!("install", remote.path().to_str().unwrap())
-    .current_dir(home.path())
+  dot!(home.path(); "install", remote.path().to_str().unwrap())
     .env("HOME", home.path().to_str().unwrap())
     .assert()
     .success();
@@ -99,7 +66,7 @@ fn installs_without_conflicts() {
     assert_eq!(contents, fs::read_to_string(abs_path).unwrap());
   }
 
-  let wt_args = [
+  let git_args = [
     "--git-dir".into(),
     home.path().join(".dotfiles").to_string_lossy().to_string(),
     "--work-tree".into(),
@@ -119,7 +86,7 @@ fn installs_without_conflicts() {
 
   // check branch's remote config
   let cmd = git!()
-    .args(&wt_args)
+    .args(&git_args)
     .args(["config", "branch.main.remote"])
     .assert()
     .success();
@@ -131,7 +98,7 @@ fn installs_without_conflicts() {
 
   // check branch's merge config
   let cmd = git!()
-    .args(&wt_args)
+    .args(&git_args)
     .args(["config", "branch.main.merge"])
     .assert()
     .success();
@@ -143,7 +110,7 @@ fn installs_without_conflicts() {
 
   // check status.showUntrackedFiles
   let cmd = git!()
-    .args(&wt_args)
+    .args(&git_args)
     .args(["config", "status.showUntrackedFiles"])
     .assert()
     .success();
@@ -181,8 +148,7 @@ fn installs_with_conflicts() {
   }
 
   // install should still succeed
-  dot!("install", remote.path().to_str().unwrap())
-    .current_dir(home.path())
+  dot!(home.path(); "install", remote.path().to_str().unwrap())
     .env("HOME", home.path().to_str().unwrap())
     .assert()
     .success();
@@ -212,4 +178,44 @@ fn installs_with_conflicts() {
     let abs_path = backup_dir.join(rel_path);
     assert_eq!(contents, fs::read_to_string(abs_path).unwrap());
   }
+}
+
+/// Should use the directories specified by the cli options
+#[test]
+fn uses_cli_opts() {
+  let files = [
+    (".bashrc", "alias ls='ls --color=auto'\n"),
+    (".config/nvim/init.lua", "vim.cmd('source ~/.vimrc')\n"),
+  ];
+
+  let remote = setup_remote(&files);
+  // need to specify a home dir to not mess with the real home dir
+  let home = TempDir::with_prefix("home-").unwrap();
+
+  let work_dir = TempDir::with_prefix("workdir-").unwrap();
+  let repo_dir = TempDir::with_prefix(".dot-").unwrap();
+
+  dot!(
+    "--home",
+    work_dir.path().to_str().unwrap(),
+    "--repo",
+    repo_dir.path().to_str().unwrap(),
+    "install",
+    remote.path().to_str().unwrap()
+  )
+  .env("HOME", home.path().to_str().unwrap())
+  .assert()
+  .success();
+
+  // each file in work dir should have remote contents
+  for (rel_path, contents) in files {
+    let abs_path = work_dir.path().join(rel_path);
+    assert_eq!(contents, fs::read_to_string(abs_path).unwrap());
+  }
+
+  // bare repo should exist
+  assert!(
+    repo_dir.path().join("HEAD").exists(),
+    "Bare repo should've been cloned into repo dir"
+  );
 }
