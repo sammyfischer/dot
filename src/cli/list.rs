@@ -1,7 +1,8 @@
 use anyhow::Result;
 use clap::Parser;
 
-use crate::{App, open_repo};
+use crate::App;
+use crate::util::open_repo;
 
 const LONG_ABOUT: &str = r#"List files currently tracked by the repo."#;
 

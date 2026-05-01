@@ -1,12 +1,12 @@
 use anyhow::{Context, Result};
 use clap::Parser;
-use git2::Repository;
 
 use crate::cli::Args;
 use crate::config::{Config, load};
 
 mod cli;
 mod config;
+mod util;
 
 /// Global state of the app
 pub struct App {
@@ -34,13 +34,4 @@ impl App {
 fn main() -> Result<()> {
   let app = App::new()?;
   app.args.run(&app)
-}
-
-/// Opens the dotfiles repo with the dir name
-pub fn open_repo(name: &str) -> Result<Repository> {
-  let path = dirs::home_dir()
-    .context("Failed to find HOME dir")?
-    .join(name);
-
-  Ok(Repository::open_bare(path)?)
 }

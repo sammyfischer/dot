@@ -8,13 +8,13 @@ use git2::Repository;
 
 use crate::App;
 
-const LONG_ABOUT: &str = r#"Initialize a dotfiles repo in the current HOME directory.
+const LONG_ABOUT: &str = r#"Initialize an empty dotfiles repo in the current HOME directory.
 
 A dotfiles repo is a bare git repo with a default name of ".dotfiles". A custom
 name can be set in the config file or with the "--name" option."#;
 
 #[derive(Parser)]
-#[command(about = "Initialize a dotfiles repository", long_about = LONG_ABOUT)]
+#[command(about = "Initialize a new dotfiles repository", long_about = LONG_ABOUT)]
 pub struct InitArgs {
   /// The name of the directory to create
   pub name: Option<String>,
