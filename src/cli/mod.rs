@@ -18,7 +18,7 @@ commands that create a repo will create this dir if it doesn't exist already.
 
 Analagous to git's "--git-dir" option.
 
-Defaults to the configued home_path joined with a dir called ".dotfiles"."#;
+Defaults to the configured home_path joined with a dir called ".dotfiles"."#;
 
 const HOME_PATH_LONG_HELP: &str = r#"Path to the working directory of the dotfiles repo. Most commands that use
 this expect it to exist, except for the install command which will ensure that

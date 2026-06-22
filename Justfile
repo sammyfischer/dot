@@ -14,10 +14,10 @@ test target="":
   #!/usr/bin/env bash
   if [ -n "{{target}}" ]; then
     echo "Testing {{target}}"
-    cargo test --quiet --test {{target}}
+    cargo test --test {{target}}
   else
     echo "Testing all"
-    cargo test --quiet
+    cargo test
   fi
 
 # format with dprint
@@ -29,7 +29,11 @@ lint:
   cargo clippy
 
 # compliance checks
-check: fmt lint test
+check:
+   just fmt
+   just lint
+   cargo check
+   just test
 
 install:
   cargo install --path .

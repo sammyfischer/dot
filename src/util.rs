@@ -4,6 +4,12 @@ use std::path::Path;
 
 use anyhow::Result;
 
+/// Frames to use in loading spinners
+pub const TICK_STRINGS: [&str; 11] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏", "✓"];
+
+/// Characters to use in progress bars
+pub const PROGRESS_CHARS: &str = "=> ";
+
 /// Creates a [StyledObject] with format args
 #[macro_export]
 macro_rules! style {
