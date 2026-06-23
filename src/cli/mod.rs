@@ -4,11 +4,13 @@ use anyhow::Result;
 use clap::Parser;
 
 use crate::App;
+use crate::cli::git::GitArgs;
 use crate::cli::init::InitArgs;
 use crate::cli::install::InstallArgs;
 use crate::cli::list::ListArgs;
 use crate::config::Config;
 
+mod git;
 mod init;
 mod install;
 mod list;
@@ -51,6 +53,7 @@ pub enum Command {
   Init(InitArgs),
   Install(InstallArgs),
   List(ListArgs),
+  Git(GitArgs),
 }
 
 impl Command {
@@ -59,6 +62,7 @@ impl Command {
       Command::Init(args) => args.run(app),
       Command::Install(args) => args.run(app),
       Command::List(args) => args.run(app),
+      Command::Git(args) => args.run(app),
     }
   }
 }

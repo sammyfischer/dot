@@ -1,50 +1,13 @@
 #![feature(trim_prefix_suffix)]
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
 
 use tempfile::TempDir;
 
+use crate::common::setup_remote;
+
 mod common;
-
-fn setup_remote(files: &[(&str, &str)]) -> TempDir {
-  let remote = TempDir::with_prefix("remote-").unwrap();
-  let local = TempDir::with_prefix("repo-").unwrap();
-
-  // create/add files in the local (non-bare) repo
-  git!(local.path(); "init", "-b", "main").assert().success();
-
-  git!(local.path(); "config", "user.name", "test")
-    .assert()
-    .success();
-
-  git!(local.path(); "config", "user.email", "test@test.com")
-    .assert()
-    .success();
-
-  // create and add files
-  for (rel_path, contents) in files {
-    let abs_path = local.path().join(rel_path);
-
-    if let Some(dir) = abs_path.parent() {
-      fs::create_dir_all(dir).unwrap();
-    }
-
-    fs::write(&abs_path, contents).unwrap();
-    git!(local.path(); "add", rel_path).assert().success();
-  }
-
-  git!(local.path(); "commit", "-m", "initial commit")
-    .assert()
-    .success();
-
-  git!(remote.path(); "clone", "--bare", local.path(), remote.path())
-    .assert()
-    .success();
-
-  remote
-}
 
 /// Install should succeed when there are no conflicting files
 #[test]
@@ -54,7 +17,7 @@ fn installs_without_conflicts() {
     (".config/nvim/init.lua", "vim.cmd('source ~/.vimrc')\n"),
   ];
 
-  let remote = setup_remote(&files);
+  let (_, remote) = setup_remote(&files);
   let home = TempDir::with_prefix("home-").unwrap();
 
   dot!(home.path(); "install", remote.path().to_str().unwrap())
@@ -135,7 +98,7 @@ fn installs_with_conflicts() {
     (".config/nvim/init.lua", "-- init.lua from local\n"),
   ];
 
-  let remote = setup_remote(&remote_files);
+  let (_, remote) = setup_remote(&remote_files);
   let home = TempDir::with_prefix("home-").unwrap();
 
   // make the same files
@@ -190,7 +153,7 @@ fn uses_cli_opts() {
     (".config/nvim/init.lua", "vim.cmd('source ~/.vimrc')\n"),
   ];
 
-  let remote = setup_remote(&files);
+  let (_, remote) = setup_remote(&files);
 
   let home = TempDir::with_prefix("home-").unwrap();
   let work_dir = TempDir::with_prefix("workdir-").unwrap();
@@ -229,7 +192,7 @@ fn uses_env_vars() {
     (".config/nvim/init.lua", "vim.cmd('source ~/.vimrc')\n"),
   ];
 
-  let remote = setup_remote(&files);
+  let (_, remote) = setup_remote(&files);
 
   let home = TempDir::with_prefix("home-").unwrap();
   let work_dir = TempDir::with_prefix("workdir-").unwrap();
@@ -258,43 +221,25 @@ fn uses_env_vars() {
 /// Runs the post install script found in the repo
 #[test]
 fn post_install() {
-  let local = TempDir::with_prefix("repo-").unwrap();
+  let files = [(".dotfiles/dotrc", "#!/bin/bash\ntouch hello.txt")];
 
-  fs::create_dir_all(local.path().join(".dotfiles")).unwrap();
+  let (local, remote) = setup_remote(&files);
 
-  let mut script = OpenOptions::new()
-    .write(true)
-    .create_new(true)
-    .mode(0o755)
-    .open(local.path().join(".dotfiles/dotrc"))
-    .unwrap();
+  // setup remote doesn't create the file with executable permissions, we need to change and commit
+  // that
+  fs::set_permissions(
+    local.path().join(".dotfiles/dotrc"),
+    Permissions::from_mode(0o755),
+  )
+  .unwrap();
 
-  script
-    .write_all("#!/bin/bash\ntouch hello.txt".as_bytes())
-    .unwrap();
+  git!(local.path(); "add", ".").assert().success();
 
-  git!(local.path(); "init", "-b", "main").assert().success();
-
-  git!(local.path(); "config", "user.name", "test")
+  git!(local.path(); "commit", "-m", "set dotrc permissions")
     .assert()
     .success();
 
-  git!(local.path(); "config", "user.email", "test@test.com")
-    .assert()
-    .success();
-
-  git!(local.path(); "add", ".dotfiles/dotrc")
-    .assert()
-    .success();
-
-  git!(local.path(); "commit", "-m", "initial commit")
-    .assert()
-    .success();
-
-  let remote = TempDir::with_prefix("remote-").unwrap();
-  git!(remote.path(); "clone", "--bare", local.path(), remote.path())
-    .assert()
-    .success();
+  git!(local.path(); "push").assert().success();
 
   let home = TempDir::with_prefix("home-").unwrap();
   dot!(home.path(); "install", remote.path().to_str().unwrap())
