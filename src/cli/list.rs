@@ -7,7 +7,7 @@ use crate::App;
 const LONG_ABOUT: &str = r#"List files currently tracked by the repo."#;
 
 #[derive(Parser)]
-#[command(about = "List tracked dotfiles", long_about = LONG_ABOUT)]
+#[command(visible_alias = "ls", about = "List tracked dotfiles", long_about = LONG_ABOUT)]
 pub struct ListArgs {}
 
 impl ListArgs {
