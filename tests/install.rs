@@ -1,6 +1,8 @@
 #![feature(trim_prefix_suffix)]
 
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 
 use tempfile::TempDir;
 
@@ -189,9 +191,8 @@ fn uses_cli_opts() {
   ];
 
   let remote = setup_remote(&files);
-  // need to specify a home dir to not mess with the real home dir
-  let home = TempDir::with_prefix("home-").unwrap();
 
+  let home = TempDir::with_prefix("home-").unwrap();
   let work_dir = TempDir::with_prefix("workdir-").unwrap();
   let repo_dir = TempDir::with_prefix(".dot-").unwrap();
 
@@ -229,9 +230,8 @@ fn uses_env_vars() {
   ];
 
   let remote = setup_remote(&files);
-  // need to specify a home dir to not mess with the real home dir
-  let home = TempDir::with_prefix("home-").unwrap();
 
+  let home = TempDir::with_prefix("home-").unwrap();
   let work_dir = TempDir::with_prefix("workdir-").unwrap();
   let repo_dir = TempDir::with_prefix(".dot-").unwrap();
 
@@ -253,4 +253,54 @@ fn uses_env_vars() {
     repo_dir.path().join("HEAD").exists(),
     "Bare repo should've been cloned into repo dir"
   );
+}
+
+/// Runs the post install script found in the repo
+#[test]
+fn post_install() {
+  let local = TempDir::with_prefix("repo-").unwrap();
+
+  fs::create_dir_all(local.path().join(".dotfiles")).unwrap();
+
+  let mut script = OpenOptions::new()
+    .write(true)
+    .create_new(true)
+    .mode(0o755)
+    .open(local.path().join(".dotfiles/dotrc"))
+    .unwrap();
+
+  script
+    .write_all("#!/bin/bash\ntouch hello.txt".as_bytes())
+    .unwrap();
+
+  git!(local.path(); "init", "-b", "main").assert().success();
+
+  git!(local.path(); "config", "user.name", "test")
+    .assert()
+    .success();
+
+  git!(local.path(); "config", "user.email", "test@test.com")
+    .assert()
+    .success();
+
+  git!(local.path(); "add", ".dotfiles/dotrc")
+    .assert()
+    .success();
+
+  git!(local.path(); "commit", "-m", "initial commit")
+    .assert()
+    .success();
+
+  let remote = TempDir::with_prefix("remote-").unwrap();
+  git!(remote.path(); "clone", "--bare", local.path(), remote.path())
+    .assert()
+    .success();
+
+  let home = TempDir::with_prefix("home-").unwrap();
+  dot!(home.path(); "install", remote.path().to_str().unwrap())
+    .env("HOME", home.path().to_str().unwrap())
+    .assert()
+    .success();
+
+  assert!(home.path().join("hello.txt").exists());
 }

@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -58,13 +59,13 @@ impl InstallArgs {
           .tick_strings(&TICK_STRINGS),
       ),
     );
-    progress.set_length(4);
-    progress.set_message("Installing");
-    progress.enable_steady_tick(Duration::from_millis(100));
+    progress.set_length(5);
 
     // phase 1: clone
     progress.set_position(1);
     progress.set_message("Cloning");
+    progress.enable_steady_tick(Duration::from_millis(100));
+
     let repo = self.clone_repo(&multi, &repo_dir)?;
     repo.set_workdir(&work_dir, false)?;
 
@@ -102,6 +103,13 @@ impl InstallArgs {
     if let Err(e) = self.set_upstream(&repo) {
       notices.push(e.to_string());
     };
+
+    // phase 5: post install script
+    progress.set_position(5);
+    progress.set_message("Running post-install script");
+    self
+      .post_install(&repo, &work_dir)
+      .context("Failed to run post-install script")?;
 
     progress.finish_with_message("Done");
 
@@ -307,6 +315,18 @@ impl InstallArgs {
       }
     };
 
+    Ok(())
+  }
+
+  /// Phase 5: Runs the post install script (dotrc)
+  fn post_install(&self, repo: &Repository, work_dir: &Path) -> Result<()> {
+    let script = repo.path().join("dotrc");
+    if !script.exists() {
+      return Ok(());
+    }
+
+    let status = Command::new(script).current_dir(work_dir).status()?;
+    status.exit_ok()?;
     Ok(())
   }
 }
