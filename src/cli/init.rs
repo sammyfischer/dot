@@ -3,7 +3,7 @@ use clap::Parser;
 use console::style;
 use git2::Repository;
 
-use crate::App;
+use crate::config::Config;
 use crate::util::ensure_dirs;
 
 const LONG_ABOUT: &str = r#"Initialize an empty dotfiles repo in the home dir.
@@ -20,8 +20,8 @@ false in the repo's config."#;
 pub struct InitArgs {}
 
 impl InitArgs {
-  pub fn run(&self, app: &App) -> Result<()> {
-    let repo_dir = app.config.repo_path()?;
+  pub fn run(&self, config: &Config) -> Result<()> {
+    let repo_dir = config.repo_path()?;
     ensure_dirs(&repo_dir)?;
 
     let repo = Repository::init_bare(&repo_dir)?;

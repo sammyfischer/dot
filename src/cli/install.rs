@@ -24,8 +24,9 @@ use git2::{
 };
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
+use crate::config::Config;
+use crate::style;
 use crate::util::{PROGRESS_CHARS, TICK_STRINGS, ensure_dirs};
-use crate::{App, style};
 
 const LONG_ABOUT: &str = r#"Clones an existing dotfiles repo, checks out all the files (backing up
 existing files as necessary), and sets some convenient git config options.
@@ -42,9 +43,9 @@ pub struct InstallArgs {
 }
 
 impl InstallArgs {
-  pub fn run(&self, app: &App) -> Result<()> {
-    let work_dir = app.config.home_path()?;
-    let repo_dir = app.config.repo_path()?;
+  pub fn run(&self, config: &Config) -> Result<()> {
+    let work_dir = config.home_path()?;
+    let repo_dir = config.repo_path()?;
 
     ensure_dirs(&work_dir)?;
     ensure_dirs(&repo_dir)?;
@@ -88,9 +89,12 @@ impl InstallArgs {
     progress.set_position(4);
     progress.set_message("Configuring");
     let mut config = repo.config()?;
-    if let Err(e) = config.set_bool("status.showUntrackedFiles", false) {
+
+    // showUntrackedFiles doesn't support boolean values, it silently works until you try to commit
+    // or add or something
+    if let Err(e) = config.set_str("status.showUntrackedFiles", "no") {
       notices.push(format!(
-        "{} to set status.showUntrackedFiles to false: {}",
+        "{} to set status.showUntrackedFiles to 'no': {}",
         style("Failed").yellow(),
         e
       ));

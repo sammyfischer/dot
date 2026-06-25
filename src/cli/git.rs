@@ -3,7 +3,7 @@ use std::process::Command;
 use anyhow::Result;
 use clap::Parser;
 
-use crate::App;
+use crate::config::Config;
 
 const LONG_ABOUT: &str = r#"Runs a git command. All subsequent args are forwareded to git, and "--work-tree"
 and "--git-dir" are set automatically."#;
@@ -16,11 +16,11 @@ pub struct GitArgs {
 }
 
 impl GitArgs {
-  pub fn run(&self, app: &App) -> Result<()> {
-    let work_dir = app.config.home_path()?;
-    let repo_dir = app.config.repo_path()?;
+  pub fn run(&self, config: &Config) -> Result<()> {
+    let work_dir = config.home_path()?;
+    let repo_dir = config.repo_path()?;
 
-    let mut cmd = Command::new("git")
+    let status = Command::new("git")
       .args([
         "--git-dir",
         repo_dir
@@ -32,9 +32,9 @@ impl GitArgs {
           .expect("Configured home dir is not valid utf-8"),
       ])
       .args(&self.args)
-      .spawn()?;
+      .status()?;
 
-    cmd.wait()?;
+    status.exit_ok()?;
     Ok(())
   }
 }

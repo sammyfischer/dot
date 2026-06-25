@@ -1,19 +1,21 @@
 use std::path::PathBuf;
 
-use anyhow::Result;
 use clap::Parser;
 
-use crate::App;
 use crate::cli::git::GitArgs;
 use crate::cli::init::InitArgs;
 use crate::cli::install::InstallArgs;
 use crate::cli::list::ListArgs;
 use crate::config::Config;
 
-mod git;
-mod init;
-mod install;
-mod list;
+pub mod git;
+pub mod init;
+pub mod install;
+pub mod list;
+
+const LONG_ABOUT: &str = r#"Manages dotfiles. If none of the commands below are specified, remaining args
+will be forwarded to git. To execute git commands explicitly, use the git
+subcommand."#;
 
 const REPO_PATH_LONG_HELP: &str = r#"Path to the dotfiles repo. Most commands that use this expect it to exist, but
 commands that create a repo will create this dir if it doesn't exist already.
@@ -31,6 +33,7 @@ Analagous to git's "--work-tree" option.
 Defaults to the current user's home directory."#;
 
 #[derive(Parser)]
+#[command(about = "Manages dotfiles", long_about = LONG_ABOUT)]
 pub struct Args {
   /// Path to the config file
   #[arg(short, long)]
@@ -45,7 +48,12 @@ pub struct Args {
   pub home: Option<String>,
 
   #[command(subcommand)]
-  pub command: Command,
+  pub command: Option<Command>,
+
+  /// If no command is specified, these will be the remaining args that get
+  /// forwarded to git
+  #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+  pub git_args: Vec<String>,
 }
 
 #[derive(Parser)]
@@ -54,17 +62,6 @@ pub enum Command {
   Install(InstallArgs),
   List(ListArgs),
   Git(GitArgs),
-}
-
-impl Command {
-  pub fn run(&self, app: &App) -> Result<()> {
-    match &self {
-      Command::Init(args) => args.run(app),
-      Command::Install(args) => args.run(app),
-      Command::List(args) => args.run(app),
-      Command::Git(args) => args.run(app),
-    }
-  }
 }
 
 impl From<&Args> for Config {

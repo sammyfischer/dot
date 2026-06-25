@@ -80,9 +80,9 @@ fn installs_without_conflicts() {
     .assert()
     .success();
   assert_eq!(
-    "false",
+    "no",
     String::from_utf8_lossy(&cmd.get_output().stdout).trim(),
-    "status.showUntrackedFiles should be false"
+    "status.showUntrackedFiles should be 'no'"
   );
 }
 

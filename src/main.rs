@@ -3,40 +3,39 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 
+use crate::cli::git::GitArgs;
 use crate::cli::{Args, Command};
-use crate::config::{Config, load};
+use crate::config::load;
 
 mod cli;
 mod config;
 mod util;
 
-/// Global state of the app
-pub struct App {
-  pub config: Config,
-  pub command: Command,
-}
+fn main() -> Result<()> {
+  let args = Args::parse();
 
-impl App {
-  pub fn new() -> Result<Self> {
-    let args = Args::parse();
-
+  let config = {
     let config_path = match args.config.as_ref() {
       Some(it) => it.to_owned(),
       None => dirs::config_dir()
         .context("Failed to find config dir")?
         .join("dot/config.toml"),
     };
+    load(&config_path, &args)?
+  };
 
-    let config = load(&config_path, &args)?;
+  match args.command {
+    Some(Command::Init(args)) => args.run(&config),
+    Some(Command::Install(args)) => args.run(&config),
+    Some(Command::List(args)) => args.run(&config),
+    Some(Command::Git(args)) => args.run(&config),
 
-    Ok(App {
-      config,
-      command: args.command,
-    })
+    // if no subcommand is recognized, just forward everything to git
+    None => {
+      let args = GitArgs {
+        args: args.git_args,
+      };
+      args.run(&config)
+    }
   }
-}
-
-fn main() -> Result<()> {
-  let app = App::new()?;
-  app.command.run(&app)
 }
