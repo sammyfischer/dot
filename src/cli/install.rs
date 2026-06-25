@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use chrono::Local;
 use clap::Parser;
 use console::style;
@@ -302,7 +302,8 @@ impl InstallArgs {
       .iter()
       .flatten()
       .nth(0)
-      .context("Failed to find a default remote name")?
+      .context("No remote names found")?
+      .context("Remote name is not valid utf-8")?
       .to_string();
 
     match branch.set_upstream(Some(&format!("{}/{}", remote_name, branch_name))) {
@@ -330,7 +331,11 @@ impl InstallArgs {
     }
 
     let status = Command::new(script).current_dir(work_dir).status()?;
-    status.exit_ok()?;
+    ensure!(
+      status.success(),
+      "Post-install script failed with status: {}",
+      status
+    );
     Ok(())
   }
 }

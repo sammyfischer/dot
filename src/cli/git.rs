@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use clap::Parser;
 
 use crate::config::Config;
@@ -34,7 +34,7 @@ impl GitArgs {
       .args(&self.args)
       .status()?;
 
-    status.exit_ok()?;
+    ensure!(status.success(), "Git failed with status: {}", status);
     Ok(())
   }
 }

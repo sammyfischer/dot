@@ -1,5 +1,3 @@
-#![feature(exit_status_error)]
-
 use anyhow::{Context, Result};
 use clap::Parser;
 

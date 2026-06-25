@@ -1,5 +1,3 @@
-#![feature(trim_prefix_suffix)]
-
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 
@@ -41,7 +39,7 @@ fn installs_without_conflicts() {
   // check that we've checked out to the right branch
   let head = home.path().join(".dotfiles/HEAD");
   let branch = fs::read_to_string(head).unwrap();
-  let branch = branch.trim_prefix("ref: ").trim();
+  let branch = branch.strip_prefix("ref: ").unwrap().trim();
 
   // HEAD points to the correct branch
   assert_eq!("refs/heads/main", branch);
