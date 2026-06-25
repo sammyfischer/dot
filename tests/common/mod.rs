@@ -115,5 +115,10 @@ pub fn setup_remote(files: &[(&str, &str)]) -> (TempDir, TempDir) {
     .assert()
     .success();
 
+  // make sure remote's head points to main. this isn't done automatically since it's a bare repo
+  git!(remote.path(); "symbolic-ref", "HEAD", "refs/heads/main")
+    .assert()
+    .success();
+
   (local, remote)
 }
