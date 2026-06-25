@@ -83,10 +83,10 @@
 
   // external formatters
   "exec": {
-    // use rustfmt for rust files
     "commands": [
+      // rust
       {
-        "command": "rustfmt",
+        "command": "rustfmt +nightly",
         "exts": "rs",
         "cacheKeyFiles": [
           "rustfmt.toml",
